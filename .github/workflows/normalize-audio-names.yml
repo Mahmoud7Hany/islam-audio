@@ -1,0 +1,43 @@
+name: normalize audio names
+
+on:
+  push:
+    paths:
+      - '.github/workflows/normalize-audio-names.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strip numeric prefixes from audio file names
+        run: |
+          set -e
+          git config user.name "islam-audio-bot"
+          git config user.email "bot@users.noreply.github.com"
+          rm -f 1-README.md
+          find . -path ./.git -prune -o -type f -name '*.mp3' -print | while read -r f; do
+            dir=$(dirname "$f")
+            base=$(basename "$f")
+            new=$(printf '%s' "$base" | sed -E 's/^[0-9]+-//')
+            if [ "$new" = "$base" ]; then continue; fi
+            target="$dir/$new"
+            if [ -e "$target" ]; then
+              echo "duplicate: $f -> keeping $target"
+              git rm -q "$f"
+            else
+              echo "rename: $f -> $target"
+              git mv "$f" "$target"
+            fi
+          done
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to change"
+          else
+            git commit -m "chore: normalize audio file names"
+            git push
+          fi
